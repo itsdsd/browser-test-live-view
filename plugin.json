@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "browser-test-live-view",
+  "version": "1.4.0",
+  "license": "MIT",
+  "description": "This skill lets you see what AI agents are actually doing in browser tests, so you're never caught off guard. Works with Playwright. Built for trust and transparency."
+}

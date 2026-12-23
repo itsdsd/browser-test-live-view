@@ -1,0 +1,12 @@
+{
+  "name": "itsdsd",
+  "description": "Browser Test Live View for AI Agents",
+  "owner": { "name": "Dil" },
+  "plugins": [
+    {
+      "name": "browser-test-live-view",
+      "source": "./",
+      "description": "This skill lets you see what AI agents are actually doing in browser tests, so you're never caught off guard. Works with Playwright. Built for trust and transparency."
+    }
+  ]
+}

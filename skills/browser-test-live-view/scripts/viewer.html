@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Opening…</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect width='1024' height='1024' rx='220' fill='%23f3f1eb'/%3E%3Cpath d='M640 196A330 330 0 1 0 828 384' fill='none' stroke='%231c1e20' stroke-width='64' stroke-linecap='round'/%3E%3Ccircle cx='780' cy='244' r='120' fill='%23e5202b'/%3E%3Cpath transform='translate(400 400) scale(1.05)' d='M0 0 270 100 152 152 100 270Z' fill='%231c1e20' stroke='%231c1e20' stroke-width='34' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  * { margin:0; box-sizing:border-box } html, body { height:100%; overflow:hidden; background:#fff }
+  #page { position:absolute; inset:0 0 44px; overflow:hidden }
+  img { width:100%; height:100%; object-fit:contain; object-position:top; display:block; user-select:none } img:not([src]) { visibility:hidden }
+  #cursor { position:absolute; opacity:0; width:22px; height:22px; transition:left .3s ease-out, top .3s ease-out, transform .12s; pointer-events:none }
+  #cursor.press { transform:scale(.75) }
+  .phone #cursor { width:34px; height:34px; margin:-17px; border-radius:50%; background:#0003; box-shadow:0 0 0 1px #0002 } .phone #cursor svg { display:none }
+  .mine #cursor { display:none }
+  @font-face { font-family:Geist; src:url(geist.woff2) format('woff2'); font-weight:100 900 }
+  #bar { position:absolute; inset:auto 0 0; height:44px; padding:0 9px 0 16px; display:flex; align-items:center; gap:11px; background:#19191a; color:#c9c8c4; font:500 13px/1 Geist, system-ui, sans-serif; white-space:nowrap }
+  #dot { flex:none; width:8px; height:8px; border-radius:50%; background:#e5202b; animation:live 2.4s ease-in-out infinite } @keyframes live { 50% { opacity:.35 } }
+  #bar span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; line-height:20px }
+  #bar button { flex:none; height:28px; padding:0 12px; border:0; border-radius:7px; background:#323234; color:#f4f3ef; font:inherit; font-weight:550; cursor:pointer } #bar button:hover { background:#3f3f41 } #bar button:focus-visible { outline:2px solid #7cc7a8; outline-offset:2px }
+  #acts { display:flex; align-items:center; gap:14px; min-width:0; flex:1; overflow:hidden } #acts:empty { display:none } #acts:not(:empty) + span { display:none }
+  #acts div { flex:none; display:flex; align-items:center; gap:4px } #acts kbd { min-width:24px; height:24px; padding:0 7px; display:flex; align-items:center; justify-content:center; border-radius:6px; background:#323234; color:#f4f3ef; font:inherit } #acts small { font:inherit; opacity:.6; margin-left:3px }
+  #acts i { font-style:normal; line-height:20px; flex:0 1 auto; min-width:70px; overflow:hidden; text-overflow:ellipsis } #acts i::before { content:''; display:inline-block; width:1.5px; height:15px; margin-right:7px; vertical-align:-3px; background:currentColor; animation:caret 1s steps(1) infinite } @keyframes caret { 50% { opacity:.15 } }
+  .mine #acts { display:none } .mine #acts + span { display:inline }
+  .mine #bar { background:#2f7d62; color:#fff } .mine #dot { background:#fff; animation:none } .mine #bar button { background:#fff; color:#17513c } .done #dot { background:#a3a29d; animation:none }
+  .nudge #bar button { box-shadow:0 0 0 2px #7cc7a8 }
+  #keys { position:absolute; left:0; bottom:0; width:1px; height:1px; opacity:0; border:0; padding:0; resize:none }
+  @media (prefers-reduced-motion: reduce) { #cursor { transition:none } #dot, #acts i::before { animation:none } }
+</style>
+<body>
+<div id="page"><img alt="Live view of the page being tested" draggable="false">
+<div id="cursor"><svg viewBox="0 0 22 22" width="22" height="22"><path d="M2 1v16l4.2-3.8 2.7 6.2 2.9-1.3-2.7-6H15z" fill="#000" stroke="#fff" stroke-width="1.4"/></svg></div></div>
+<textarea id="keys" tabindex="-1" aria-label="Typing goes to the page"></textarea>
+<div id="bar"><i id="dot"></i><div id="acts" aria-hidden="true"></div><span role="status">Watching</span><button hidden>Take control</button></div>
+<script>
+  const $ = s => document.querySelector(s), img = $('img'), cur = $('#cursor'), keys = $('#keys'), status = $('#bar span'), button = $('#bar button'), cls = document.body.classList;
+  let mine = false;
+  const es = new EventSource('events'); let lost;
+  es.onopen = () => clearTimeout(lost);
+  es.onerror = () => { clearTimeout(lost); lost = setTimeout(() => window.close(), 5000); };
+  es.onmessage = ({ data }) => {
+    const e = JSON.parse(data);
+    if (e.type === 'title') document.title = e.text;
+    if (e.type === 'view') { cls.toggle('phone', e.phone); cur.style.opacity = 0; }
+    if (e.type === 'frame') img.src = 'data:image/jpeg;base64,' + e.data;
+    if (e.type === 'control') {
+      mine = e.on; cls.toggle('mine', mine); cur.style.opacity = 0; button.hidden = !e.live; cls.toggle('done', !e.live); button.textContent = mine ? 'Give back' : 'Take control';
+      status.textContent = !e.live ? 'Test finished' : mine ? 'You are in control. The agent may wait.' : 'Watching'; if (mine) keys.focus();
+    }
+    if (e.type === 'act' && !mine) act(e);
+    if (e.type === 'dot') { const b = box(), p = $('#page').getBoundingClientRect(); cur.style.left = b.left - p.left + e.x * b.width + 'px'; cur.style.top = b.top - p.top + e.y * b.height + 'px'; cur.style.opacity = 1; if (e.press) { cur.className = 'press'; setTimeout(() => cur.className = '', 160); } }
+  };
+  // What the agent just pressed, or the field it typed in. The last three, for two seconds.
+  let acts = [], fade;
+  function act({ kind, text }) {
+    const l = acts.at(-1); if (l?.kind === kind && l.text === text) l.n++; else acts = [...acts, { kind, text, n: 1 }].slice(-3);
+    $('#acts').replaceChildren(...acts.map(a => {
+      const el = document.createElement(a.kind === 'key' ? 'div' : 'i'); if (a.kind !== 'key') { el.dir = 'auto'; el.append(a.text); return el; }
+      for (const k of a.text.split(' + ')) { const c = document.createElement('kbd'); c.textContent = k; el.append(c); }
+      if (a.n > 1) { const n = document.createElement('small'); n.textContent = `×${a.n}`; el.append(n); } return el;
+    }));
+    while ($('#acts').children.length > 1 && $('#acts').scrollWidth > $('#acts').clientWidth) $('#acts').firstChild.remove(); // keep the newest in view
+    clearTimeout(fade); fade = setTimeout(() => { acts = []; $('#acts').replaceChildren(); }, 2000);
+  }
+  // The picture can be narrower than the window, so work out where it really is.
+  function box() { const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight) || 1, width = img.naturalWidth * k, height = img.naturalHeight * k; return { left: r.left + (r.width - width) / 2, top: r.top, width, height }; }
+
+  // Send one batch at a time, so clicks and keys arrive in order.
+  let queue = [], busy = false;
+  async function flush() { if (busy) return; busy = true; while (queue.length) { const body = JSON.stringify(queue); queue = []; try { await fetch('input', { method: 'POST', body }); } catch {} } busy = false; }
+  const send = e => { const l = queue.at(-1); if (e.type === 'mouseMoved' && l?.type === 'mouseMoved') queue.pop(); queue.push(e); flush(); };
+  button.onclick = () => { send({ t: 'control', on: !mine }); };
+
+  const mods = e => e.altKey * 1 + e.ctrlKey * 2 + e.metaKey * 4 + e.shiftKey * 8, names = ['left', 'middle', 'right'];
+  const spot = e => { const b = box(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, modifiers: mods(e) }; };
+  const inside = p => p.x >= 0 && p.x < 1 && p.y >= 0 && p.y < 1;
+  let clicks = 0, lastDown = 0, lastAt, held = false;
+  $('#page').onpointerdown = e => {
+    e.preventDefault();
+    if (!mine) { if (!button.hidden) { status.textContent = 'Press Take control to use the page.'; cls.add('nudge'); setTimeout(() => { cls.remove('nudge'); if (!mine && !button.hidden) status.textContent = 'Watching'; }, 2500); } return; }
+    const p = spot(e); if (!inside(p)) return; keys.focus(); $('#page').setPointerCapture(e.pointerId); held = true;
+    clicks = e.timeStamp - lastDown < 500 && Math.hypot(e.clientX - lastAt[0], e.clientY - lastAt[1]) < 5 ? clicks + 1 : 1; lastDown = e.timeStamp; lastAt = [e.clientX, e.clientY];
+    send({ t: 'mouse', type: 'mousePressed', ...p, button: names[e.button] || 'left', buttons: e.buttons, clickCount: clicks });
+  };
+  $('#page').onpointerup = e => { if (mine && held) send({ t: 'mouse', type: 'mouseReleased', ...spot(e), button: names[e.button] || 'left', buttons: e.buttons, clickCount: clicks }); held = false; };
+  $('#page').onpointermove = e => { const p = spot(e); if (mine && (held || inside(p))) send({ t: 'mouse', type: 'mouseMoved', ...p, button: held ? 'left' : 'none', buttons: e.buttons, clickCount: 0 }); };
+  $('#page').oncontextmenu = e => e.preventDefault();
+  $('#page').addEventListener('wheel', e => { e.preventDefault(); if (mine) send({ t: 'wheel', ...spot(e), dx: e.deltaX * (e.deltaMode ? 40 : 1), dy: e.deltaY * (e.deltaMode ? 40 : 1) }); }, { passive: false });
+  const edit = { a: 'selectAll', c: 'copy', x: 'cut', z: 'undo' };
+  const key = e => {
+    if (!mine || e.isComposing || e.key === 'Process' || e.key === 'Dead') return;
+    const cmd = (e.ctrlKey || e.metaKey) && !e.altKey, k = e.key.toLowerCase(); if (cmd && k === 'v') return; // comes in as a paste below
+    e.preventDefault(); const down = e.type === 'keydown', text = !down ? undefined : e.key === 'Enter' ? '\r' : e.key.length === 1 && !cmd ? e.key : undefined;
+    send({ t: 'key', type: down ? (text ? 'keyDown' : 'rawKeyDown') : 'keyUp', key: e.key, code: e.code, vk: e.keyCode, modifiers: mods(e), text, repeat: e.repeat, commands: down && cmd && edit[k] ? [edit[k]] : undefined });
+  };
+  keys.onkeydown = keys.onkeyup = key;
+  keys.onpaste = e => { e.preventDefault(); const text = e.clipboardData.getData('text/plain'); if (mine && text) send({ t: 'text', text }); };
+  keys.addEventListener('compositionend', e => { if (mine && e.data) send({ t: 'text', text: e.data }); keys.value = ''; }); // Korean, Japanese, Chinese and accents
+</script>
+</html>
